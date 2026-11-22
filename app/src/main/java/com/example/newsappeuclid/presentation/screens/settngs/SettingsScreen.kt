@@ -2,6 +2,7 @@
 
 package com.example.newsappeuclid.presentation.screens.settngs
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -31,13 +32,16 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,10 +53,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.app.NotificationManagerCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.example.newsappeuclid.R
 import com.example.newsappeuclid.domain.entity.Interval
 import com.example.newsappeuclid.domain.entity.Language
+import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsScreen(
@@ -62,23 +71,65 @@ fun SettingsScreen(
 ) {
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
     val permissionDeniedText = stringResource(R.string.notification_permission_denied)
     val settingsLabel = stringResource(R.string.settings)
 
+    var openedSystemSettings by remember { mutableStateOf(false) }
+
+    fun showPermissionDeniedSnackbar() {
+        scope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            val result = snackbarHostState.showSnackbar(
+                message = permissionDeniedText,
+                actionLabel = settingsLabel
+            )
+            if (result == SnackbarResult.ActionPerformed) {
+                openedSystemSettings = true
+                openNotificationSettings(context)
+            }
+        }
+    }
+
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            val systemEnabled = NotificationManagerCompat.from(context).areNotificationsEnabled()
+            if (openedSystemSettings) {
+                openedSystemSettings = false
+                viewModel.processCommands(SettingCommands.SwitchNotification(systemEnabled))
+            } else if (!systemEnabled && state.notificationEnabled) {
+                viewModel.processCommands(SettingCommands.SwitchNotification(false))
+            }
+        }
+    }
+
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
         onResult = { isGranted ->
             viewModel.processCommands(SettingCommands.SwitchNotification(isGranted))
+            if (!isGranted) {
+                showPermissionDeniedSnackbar()
+            }
         }
     )
 
-
     Scaffold(
         modifier = modifier,
-        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+        snackbarHost = {
+            SnackbarHost(hostState = snackbarHostState) { data ->
+                Snackbar(
+                    snackbarData = data,
+                    shape = MaterialTheme.shapes.medium,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    actionColor = MaterialTheme.colorScheme.primary
+                )
+            }
+
+        },
         topBar = {
             SettingsTopBar(onNavigateToBack = onNavigateToBack)
         }
@@ -126,10 +177,16 @@ fun SettingsScreen(
                 Switch(
                     checked = state.notificationEnabled,
                     onCheckedChange = { enabled ->
-                        if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                permissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                        }else{
-                            viewModel.processCommands(SettingCommands.SwitchNotification(enabled))
+                        if (!enabled) {
+                            viewModel.processCommands(SettingCommands.SwitchNotification(false))
+                        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else if (NotificationManagerCompat.from(context)
+                                .areNotificationsEnabled()
+                        ) {
+                            viewModel.processCommands(SettingCommands.SwitchNotification(true))
+                        } else {
+                            showPermissionDeniedSnackbar()
                         }
                     }
                 )
@@ -149,6 +206,7 @@ fun SettingsScreen(
         }
     }
 }
+
 @Composable
 fun SettingsCard(
     title: String,
@@ -245,6 +303,7 @@ fun SettingsTopBar(
         }
     )
 }
+
 private fun openNotificationSettings(context: Context) {
     val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
         Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
@@ -257,6 +316,7 @@ private fun openNotificationSettings(context: Context) {
     }
     context.startActivity(intent)
 }
+
 @Composable
 private fun Language.toDisplayName(): String = when (this) {
     Language.ENGLISH -> stringResource(R.string.language_english)

@@ -3,9 +3,14 @@
 package com.example.newsappeuclid.presentation.screens.subscription
 
 import android.content.Intent
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,30 +27,40 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshState
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.InternalComposeApi
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -67,86 +82,181 @@ fun SubscriptionsScreen(
     viewModel: SubscriptionsViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsState()
+    val pullToRefreshState = rememberPullToRefreshState()
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
             SubscriptionTopBar(
-                onRefreshClick = { viewModel.processCommands(SubscriptionsCommands.RefreshData) },
                 onDeleteClick = { viewModel.processCommands(SubscriptionsCommands.ClearArticles) },
                 onSettingsClick = onNavigateToSettings
             )
         }
     ) { innerPaddings ->
-        LazyColumn(
+        PullToRefreshBox(
+            isRefreshing = state.isRefreshing,
+            onRefresh = { viewModel.processCommands(SubscriptionsCommands.RefreshData) },
+            state = pullToRefreshState,
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            contentPadding = innerPaddings,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            item {
-                Subscriptions(
-                    subscriptions = state.subscriptionList,
-                    query = state.query,
-                    isButtonEnable = state.subscribeButtonEnabled,
-                    onDeleteClick = {
-                        viewModel.processCommands(SubscriptionsCommands.RemoveSubscription(it))
-                    },
-                    onTopicClick = {
-                        viewModel.processCommands(SubscriptionsCommands.ToggleTopicSelection(it))
-                    },
-                    onQueryChanged = {
-                        viewModel.processCommands(SubscriptionsCommands.InputQuery(it))
-                    },
-                    onSubscriptionButtonClicked = {
-                        viewModel.processCommands(SubscriptionsCommands.AddSubscription)
-                    }
+                .fillMaxSize()
+                .padding(innerPaddings),
+            indicator = {
+                NewsPullToRefreshIndicator(
+                    state = pullToRefreshState,
+                    isRefreshing = state.isRefreshing,
+                    modifier = Modifier.align(Alignment.TopCenter)
                 )
             }
-            if (state.articles.isNotEmpty()) {
+        ) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 16.dp),
+                contentPadding = PaddingValues(vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 item {
-                    HorizontalDivider()
-                }
-
-                item {
-                    Text(
-                        text = stringResource(R.string.articles, state.articles.size),
-                        fontWeight = FontWeight.Bold
+                    Subscriptions(
+                        subscriptions = state.subscriptionList,
+                        query = state.query,
+                        isButtonEnable = state.subscribeButtonEnabled,
+                        onDeleteClick = {
+                            viewModel.processCommands(SubscriptionsCommands.RemoveSubscription(it))
+                        },
+                        onTopicClick = {
+                            viewModel.processCommands(SubscriptionsCommands.ToggleTopicSelection(it))
+                        },
+                        onQueryChanged = {
+                            viewModel.processCommands(SubscriptionsCommands.InputQuery(it))
+                        },
+                        onSubscriptionButtonClicked = {
+                            viewModel.processCommands(SubscriptionsCommands.AddSubscription)
+                        }
                     )
                 }
-                item {
-                    HorizontalDivider()
-                }
-                items(
-                    items = state.articles,
-                    key = { it.url }
-                ) { article ->
-                    ArticleCard(article = article)
-                }
+                if (state.articles.isNotEmpty()) {
+                    item {
+                        HorizontalDivider()
+                    }
 
-            } else if (state.subscriptionList.isNotEmpty()) {
-                item {
-                    HorizontalDivider()
+                    item {
+                        Text(
+                            text = stringResource(R.string.articles, state.articles.size),
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    item {
+                        HorizontalDivider()
+                    }
+                    items(
+                        items = state.articles,
+                        key = { it.url }
+                    ) { article ->
+                        ArticleCard(article = article)
+                    }
+                } else if (state.subscriptionList.isNotEmpty()) {
+                    item {
+                        HorizontalDivider()
+                    }
+                    item {
+                        Text(
+                            modifier = Modifier.fillMaxWidth(),
+                            text = stringResource(R.string.articles, state.articles.size),
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
-                item {
-                    Text(
-                        modifier = Modifier.fillMaxWidth(),
-                        text = stringResource(R.string.articles, state.articles.size),
-                        textAlign = TextAlign.Center
-                    )
-                }
-
             }
+        }
+    }
+}
 
+@Composable
+private fun NewsPullToRefreshIndicator(
+    state: PullToRefreshState,
+    isRefreshing: Boolean,
+    modifier: Modifier = Modifier
+) {
+    if (!isRefreshing && state.distanceFraction <= 0f) return
+
+    val haptic = LocalHapticFeedback.current
+    val progress = state.distanceFraction.coerceIn(0f, 1f)
+    val isReady = state.distanceFraction >= 1f
+
+    LaunchedEffect(isReady) {
+        if (isReady && !isRefreshing) {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         }
     }
 
+    val iconRotation by animateFloatAsState(
+        targetValue = if (isReady) 180f else 0f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "pullIconRotation"
+    )
+
+    val bounceScale by animateFloatAsState(
+        targetValue = if (isReady && !isRefreshing) 1.12f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "pullBounceScale"
+    )
+
+    Surface(
+        modifier = modifier.graphicsLayer {
+            val fraction = state.distanceFraction.coerceIn(0f, 1.2f)
+            translationY = (-48.dp.toPx()) + (64.dp.toPx() * fraction)
+            alpha = (state.distanceFraction * 2f).coerceIn(0f, 1f)
+            scaleX = bounceScale
+            scaleY = bounceScale
+        },
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shadowElevation = 4.dp
+    ) {
+        Box(
+            modifier = Modifier
+                .padding(8.dp)
+                .size(28.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            if (isRefreshing) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(24.dp),
+                    strokeWidth = 2.5.dp,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            } else {
+                CircularProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier.size(24.dp),
+                    strokeWidth = 2.5.dp,
+                    color = if (isReady) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.outline
+                    }
+                )
+                Icon(
+                    imageVector = Icons.Default.KeyboardArrowDown,
+                    contentDescription = stringResource(R.string.button_refresh_articles),
+                    tint = if (isReady) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    modifier = Modifier
+                        .size(16.dp)
+                        .graphicsLayer { rotationZ = iconRotation }
+                )
+            }
+        }
+    }
 }
+
 
 @Composable
 private fun SubscriptionTopBar(
     modifier: Modifier = Modifier,
-    onRefreshClick: () -> Unit,
     onDeleteClick: () -> Unit,
     onSettingsClick: () -> Unit
 ) {
@@ -154,36 +264,18 @@ private fun SubscriptionTopBar(
         modifier = modifier,
         title = { Text(text = stringResource(R.string.subscriptions_title)) },
         actions = {
-            Icon(
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .clickable {
-                        onRefreshClick()
-                    }
-                    .padding(8.dp),
-                imageVector = Icons.Default.Refresh,
-                contentDescription = stringResource(R.string.button_refresh_articles)
-            )
-            Icon(
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .clickable {
-                        onDeleteClick()
-                    }
-                    .padding(8.dp),
-                imageVector = Icons.Default.Delete,
-                contentDescription = stringResource(R.string.button_delete_articles)
-            )
-            Icon(
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .clickable {
-                        onSettingsClick()
-                    }
-                    .padding(8.dp),
-                imageVector = Icons.Default.Settings,
-                contentDescription = stringResource(R.string.button_navigate_to_settings)
-            )
+            IconButton(onClick = onDeleteClick) {
+                Icon(
+                    imageVector = Icons.Outlined.Delete, // или Icons.Rounded.DeleteSweep
+                    contentDescription = stringResource(R.string.button_delete_articles)
+                )
+            }
+            IconButton(onClick = onSettingsClick) {
+                Icon(
+                    imageVector = Icons.Rounded.Tune, // или Icons.Outlined.Settings
+                    contentDescription = stringResource(R.string.button_navigate_to_settings)
+                )
+            }
         }
     )
 }
@@ -228,8 +320,7 @@ private fun Subscriptions(
 ) {
     Column(
         modifier = modifier.fillMaxWidth()
-    )
-    {
+    ) {
         OutlinedTextField(
             modifier = Modifier.fillMaxWidth(),
             value = query,
@@ -260,7 +351,6 @@ private fun Subscriptions(
         }
 
         Spacer(modifier = Modifier.height(16.dp))
-
 
         if (subscriptions.isNotEmpty()) {
             Text(
@@ -302,8 +392,6 @@ private fun ArticleCard(
 ) {
     val context = LocalContext.current
     val intent = Intent(Intent.ACTION_VIEW, article.url.toUri())
-
-
 
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -406,5 +494,3 @@ private fun ArticleCard(
         Spacer(modifier = Modifier.height(16.dp))
     }
 }
-
-

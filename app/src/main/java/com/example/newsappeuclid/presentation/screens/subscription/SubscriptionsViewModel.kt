@@ -32,7 +32,7 @@ class SubscriptionsViewModel @Inject constructor(
     private val getAllSubscriptionsUseCase: GetAllSubscriptionsUseCase,
     private val removeSubscriptionUseCase: RemoveSubscriptionUseCase,
     private val updateAllArticlesForAllSubscriptionsUseCase: UpdateAllArticlesForAllSubscriptionsUseCase
-    ) : ViewModel() {
+) : ViewModel() {
     private val _state = MutableStateFlow(SubscriptionState())
     val state = _state.asStateFlow()
 
@@ -41,31 +41,37 @@ class SubscriptionsViewModel @Inject constructor(
         observeSelectedTopics()
     }
 
-     fun processCommands(command : SubscriptionsCommands){
-        when(command){
+    fun processCommands(command: SubscriptionsCommands) {
+        when (command) {
             SubscriptionsCommands.AddSubscription -> {
                 viewModelScope.launch {
                     _state.update { prev ->
                         val article = state.value.query.trim()
                         addSubscriptionsUseCase(article)
-                        prev.copy(query="")
+                        prev.copy(query = "")
                     }
                 }
             }
             SubscriptionsCommands.ClearArticles -> {
                 viewModelScope.launch {
-                   val topics = state.value.selectedTopics
+                    val topics = state.value.selectedTopics
                     clearAllArticlesByTopicsUseCase(topics)
                 }
             }
             is SubscriptionsCommands.InputQuery -> {
-                _state.update { prev->
+                _state.update { prev ->
                     prev.copy(query = command.query)
                 }
             }
             SubscriptionsCommands.RefreshData -> {
+                if (state.value.isRefreshing) return
                 viewModelScope.launch {
-                    updateAllArticlesForAllSubscriptionsUseCase()
+                    _state.update { it.copy(isRefreshing = true) }
+                    try {
+                        updateAllArticlesForAllSubscriptionsUseCase()
+                    } finally {
+                        _state.update { it.copy(isRefreshing = false) }
+                    }
                 }
             }
             is SubscriptionsCommands.RemoveSubscription -> {
@@ -78,12 +84,13 @@ class SubscriptionsViewModel @Inject constructor(
                     val subs = state.value.subscriptionList.toMutableMap()
                     val isToggle = subs[command.topic] ?: false
                     subs[command.topic] = !isToggle
-                    prevState.copy(subscriptionList =  subs)
+                    prevState.copy(subscriptionList = subs)
                 }
             }
         }
     }
-    private fun observeSelectedTopics(){
+
+    private fun observeSelectedTopics() {
         state.map {
             it.selectedTopics
         }.distinctUntilChanged()
@@ -95,24 +102,24 @@ class SubscriptionsViewModel @Inject constructor(
             }.launchIn(viewModelScope)
     }
 
-    private fun observeSubscriptions(){
+    private fun observeSubscriptions() {
         getAllSubscriptionsUseCase()
-            .onEach {subscription->
+            .onEach { subscription ->
                 _state.update { previousState ->
                     val updatedState = subscription.associateWith { topic ->
                         previousState.subscriptionList[topic] ?: true
                     }
-                    previousState.copy(subscriptionList =  updatedState)
+                    previousState.copy(subscriptionList = updatedState)
                 }
             }.launchIn(viewModelScope)
     }
-
 }
 
 data class SubscriptionState(
     val query: String = "",
     val subscriptionList: Map<String, Boolean> = mapOf(),
-    val articles: List<Article> = listOf()
+    val articles: List<Article> = listOf(),
+    val isRefreshing: Boolean = false
 ) {
     val selectedTopics: List<String>
         get() = subscriptionList.filter { it.value }.map { it.key }
