@@ -1,4 +1,4 @@
-[README (1).md](https://github.com/user-attachments/files/35952126/README.1.md)
+[README (2).md](https://github.com/user-attachments/files/35952344/README.2.md)
 # NewsAppEuclid
 
 **Нативный Android-агрегатор новостей с реактивным локальным хранилищем, настраиваемой фоновой синхронизацией и подписками на произвольные темы.**
@@ -14,15 +14,9 @@
 
 ## Скриншоты
 
-
-
 | Персональная лента | Настройки | Фоновое уведомление | Системный канал уведомлений |
-| <img width="376" height="812" alt="image" src="https://github.com/user-attachments/assets/67460d6b-cc28-4bf3-aef4-34ed86370883" />
- | <img width="351" height="803" alt="image" src="https://github.com/user-attachments/assets/cb9c6217-76c8-46c2-95bd-8cdd2cda0346" />
- | <img width="591" height="1280" alt="image" src="https://github.com/user-attachments/assets/aa5ace71-0886-4d95-a0db-d87b6d061fec" />
- | <img width="591" height="1280" alt="image" src="https://github.com/user-attachments/assets/ec9177c9-684f-42df-a806-b3234f322a6d" />
- |
-| <img src="docs/screenshots/feed.png" width="185" alt="Подписки на темы и персональная лента" /> | <img src="docs/screenshots/settings.png" width="185" alt="Язык, интервал обновления, уведомления и Wi-Fi" /> | <img src="docs/screenshots/notification.png" width="185" alt="Уведомление о новых статьях" /> | <img src="docs/screenshots/notification-channel.png" width="185" alt="Канал New Articles в системных настройках Android" /> |
+| :---: | :---: | :---: | :---: |
+| <img src="https://github.com/user-attachments/assets/67460d6b-cc28-4bf3-aef4-34ed86370883" width="185" alt="Подписки на темы и персональная лента" /> | <img src="https://github.com/user-attachments/assets/cb9c6217-76c8-46c2-95bd-8cdd2cda0346" width="185" alt="Язык, интервал обновления, уведомления и Wi-Fi" /> | <img src="https://github.com/user-attachments/assets/aa5ace71-0886-4d95-a0db-d87b6d061fec" width="185" alt="Уведомление о новых статьях" /> | <img src="https://github.com/user-attachments/assets/ec9177c9-684f-42df-a806-b3234f322a6d" width="185" alt="Канал New Articles в системных настройках Android" /> |
 | Фильтрация по темам, просмотр и отправка статей | Управление частотой обновления и сетью | Уведомление о новых публикациях | Нативное управление уведомлениями средствами Android |
 
 На скриншотах — работающее приложение, фоновое уведомление и зарегистрированный системный канал Android.
